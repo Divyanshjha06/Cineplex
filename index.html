@@ -1,14 +1,64 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hello World</title>
-  <link href='/style.css' rel='stylesheet'>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Movie Finder</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="style.css?v=1.0">
 </head>
 <body>
-  <h1>Hello, world!</h1>
-  <button onclick="console.log('hello');">Press me</button>
-  <script defer type="text/javascript" src="/main.js"></script>
+    <div id="background-slideshow"></div>
+
+    <header>
+        <nav>
+            <a href="#" class="logo">Movie Finder</a>
+            <a href="#favorites" id="favorites-link">My Favorites</a>
+        </nav>
+    </header>
+
+    <div id="video-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-button">&times;</span>
+            <video id="movie-clip" width="100%" controls>
+                <source src="" type="video/mp4">
+                Your browser does not support the video tag.
+            </video>
+        </div>
+    </div>
+
+    <div class="content">
+        <h1>Welcome to Movie Finder</h1>
+        <p>Your ultimate guide to the world of cinema.</p>
+    </div>
+
+    <section id="search-section">
+        <form id="search-form">
+            <div class="search-container">
+                <input type="text" id="search-input" placeholder="Search for a movie...">
+                <button type="submit"><i class="fas fa-search"></i></button>
+            </div>
+            <div class="filter-container">
+                <select id="genre-filter">
+                    <option value="">All Genres</option>
+                </select>
+                <select id="year-filter">
+                    <option value="">All Years</option>
+                </select>
+            </div>
+        </form>
+    </section>
+
+    <section id="movie-results">
+        <h2>Results</h2>
+        <div class="movie-grid"></div>
+    </section>
+
+    <section id="favorites">
+        <h2>My Favorites</h2>
+        <div class="movie-grid" id="favorites-grid"></div>
+    </section>
+
+    <script src="main.js"></script>
 </body>
 </html>
