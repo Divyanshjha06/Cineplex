@@ -60,7 +60,7 @@ nav {
 }
 
 @keyframes slide {
-    0% {
+    0%, 100% {
         opacity: 0;
         transform: scale(1);
     }
@@ -73,9 +73,6 @@ nav {
     25% {
         opacity: 0;
         transform: scale(1.1);
-    }
-    100% {
-        opacity: 0;
     }
 }
 
@@ -98,27 +95,15 @@ nav {
     background-size: cover;
     background-position: center;
     opacity: 0;
-    animation: slide 6.5s linear infinite;
+    animation: slide 7s linear infinite;
 }
 
 .slide:nth-child(1) {
     background-image: url('https://image.tmdb.org/t/p/original/1E5baAaEse26fej7uHcjOgEE2t2.jpg');
 }
 .slide:nth-child(2) {
-    background-image: url('https://image.tmdb.org/t/p/original/6xKCYgH16UuwEGAyAUWpJvsFzaI.jpg');
-    animation-delay: 1.3s;
-}
-.slide:nth-child(3) {
     background-image: url('https://image.tmdb.org/t/p/original/5a4JdoFwll5DRtKMe7JLuGQ9yJm.jpg');
-    animation-delay: 2.6s;
-}
-.slide:nth-child(4) {
-    background-image: url('https://image.tmdb.org/t/p/original/qGBEPwADj2I2d34p_T3s3iYdAVs.jpg');
-    animation-delay: 3.9s;
-}
-.slide:nth-child(5) {
-    background-image: url('https://image.tmdb.org/t/p/original/5i4G2B2l36X0o7aaa3iBge2g5f3.jpg');
-    animation-delay: 5.2s;
+    animation-delay: 1.4s;
 }
 
 .slide.active {
