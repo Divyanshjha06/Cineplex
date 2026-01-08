@@ -1,46 +1,69 @@
+
 const slideshow = document.getElementById('background-slideshow');
-const modal = document.getElementById('video-modal');
+const videoModal = document.getElementById('video-modal');
+const detailsModal = document.getElementById('details-modal');
 const videoPlayer = document.getElementById('movie-clip');
-const closeButton = document.querySelector('.close-button');
+const closeButtons = document.querySelectorAll('.close-button');
 const movieResultsGrid = document.querySelector('#movie-results .movie-grid');
+const trendingMoviesGrid = document.querySelector('#trending-movies .movie-grid');
+const popularMoviesGrid = document.querySelector('#popular-movies .movie-grid');
+const recommendedMoviesGrid = document.querySelector('#recommended-movies .movie-grid');
 const favoritesGrid = document.getElementById('favorites-grid');
 const searchForm = document.getElementById('search-form');
 const searchInput = document.getElementById('search-input');
 const genreFilter = document.getElementById('genre-filter');
 const yearFilter = document.getElementById('year-filter');
+const watchTrailerBtn = document.getElementById('watch-trailer-btn');
 
 const API_KEY = '43c10b5d1e2df0b0c8b5e7147188e000';
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 
 let favorites = JSON.parse(localStorage.getItem('favorites')) || [];
+let currentMovieId = null;
 
-async function discoverMovies(query, genreId, year) {
+async function fetchApi(endpoint, params = {}) {
+    const queryParams = new URLSearchParams({ api_key: API_KEY, ...params });
+    const url = `${TMDB_BASE_URL}${endpoint}?${queryParams}`;
     try {
-        let url;
-        if (query) {
-            url = `${TMDB_BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(query)}`;
-        } else {
-            url = `${TMDB_BASE_URL}/discover/movie?api_key=${API_KEY}&sort_by=popularity.desc`;
-            if (genreId) {
-                url += `&with_genres=${genreId}`;
-            }
-            if (year) {
-                url += `&primary_release_year=${year}`;
-            }
-        }
         const response = await fetch(url);
         const data = await response.json();
-        return data.results;
+        return data.results || data;
     } catch (error) {
-        console.error('Error fetching movies:', error);
+        console.error(`Error fetching from ${endpoint}:`, error);
         return [];
     }
 }
 
+async function discoverMovies(query, genreId, year) {
+    const params = { sort_by: 'popularity.desc' };
+    let endpoint = '/discover/movie';
+
+    if (query) {
+        endpoint = '/search/movie';
+        params.query = query;
+    } else {
+        if (genreId) params.with_genres = genreId;
+        if (year) params.primary_release_year = year;
+    }
+
+    return fetchApi(endpoint, params);
+}
+
+async function fetchTrendingMovies() {
+    return fetchApi('/trending/movie/week');
+}
+
+async function fetchPopularMovies() {
+    return fetchApi('/movie/popular');
+}
+
+async function fetchRecommendedMovies() {
+    return fetchApi('/movie/top_rated');
+}
+
 async function fetchMovieTrailer(movieId) {
     try {
-        const response = await fetch(`${TMDB_BASE_URL}/movie/${movieId}/videos?api_key=${API_KEY}`);
-        const data = await response.json();
+        const data = await fetchApi(`/movie/${movieId}/videos`);
         const trailer = data.results.find(video => video.site === 'YouTube' && video.type === 'Trailer');
         return trailer ? `https://www.youtube.com/embed/${trailer.key}` : null;
     } catch (error) {
@@ -49,9 +72,20 @@ async function fetchMovieTrailer(movieId) {
     }
 }
 
-async function fetchGenres() {
+async function fetchMovieImages(movieId) {
     try {
-        const response = await fetch(`${TMDB_BASE_URL}/genre/movie/list?api_key=${API_KEY}`);
+        const data = await fetchApi(`/movie/${movieId}/images`, { include_image_language: 'en,null' });
+        return data.backdrops || [];
+    } catch (error) {
+        console.error(`Error fetching images for movie ${movieId}:`, error);
+        return [];
+    }
+}
+
+async function fetchGenres() {
+    const url = `${TMDB_BASE_URL}/genre/movie/list?api_key=${API_KEY}`;
+    try {
+        const response = await fetch(url);
         const data = await response.json();
         return data.genres;
     } catch (error) {
@@ -61,6 +95,7 @@ async function fetchGenres() {
 }
 
 function populateGenreFilter(genres) {
+    if (!genres) return;
     genres.forEach(genre => {
         const option = document.createElement('option');
         option.value = genre.id;
@@ -79,16 +114,8 @@ function populateYearFilter() {
     }
 }
 
-function createSlide(movie) {
-    const slide = document.createElement('div');
-    slide.className = 'slide';
-    slide.style.backgroundImage = `url(https://image.tmdb.org/t/p/original${movie.poster_path})`;
-    slideshow.appendChild(slide);
-    return slide;
-}
-
 function createMovieCard(movie, grid) {
-    if (!movie.poster_path) return; // Don't create card if there is no poster
+    if (!movie.poster_path) return;
 
     const movieCard = document.createElement('div');
     movieCard.className = 'movie-card';
@@ -105,18 +132,49 @@ function createMovieCard(movie, grid) {
 
     movieCard.addEventListener('click', async (e) => {
         if (e.target.classList.contains('favorite-icon')) {
-            e.stopPropagation(); // Prevent modal from opening when clicking the icon
+            e.stopPropagation();
             toggleFavorite(movie, favoriteIcon);
         } else {
-            const trailerUrl = await fetchMovieTrailer(movie.id);
-            if (trailerUrl) {
-                videoPlayer.src = trailerUrl;
-                modal.style.display = 'block';
-            } else {
-                alert('Trailer not available for this movie.');
-            }
+            currentMovieId = movie.id;
+            openDetailsModal(movie);
         }
     });
+}
+
+async function openDetailsModal(movie) {
+    document.getElementById('movie-title-modal').textContent = movie.title;
+    document.getElementById('movie-overview-modal').textContent = movie.overview;
+    document.getElementById('movie-release-date-modal').textContent = movie.release_date;
+    document.getElementById('movie-rating-modal').textContent = movie.vote_average;
+
+    const images = await fetchMovieImages(movie.id);
+    displayMovieScenes(images);
+
+    detailsModal.style.display = 'block';
+}
+
+function displayMovieScenes(images) {
+    const slideshowContainer = document.getElementById('movie-scenes-slideshow');
+    slideshowContainer.innerHTML = '';
+    if (images && images.length > 0) {
+        images.forEach((image, index) => {
+            const slide = document.createElement('div');
+            slide.className = 'scene-slide';
+            if (index === 0) slide.classList.add('active');
+            slide.style.backgroundImage = `url(https://image.tmdb.org/t/p/original${image.file_path})`;
+            slideshowContainer.appendChild(slide);
+        });
+
+        let currentSlide = 0;
+        setInterval(() => {
+            const slides = slideshowContainer.querySelectorAll('.scene-slide');
+            slides[currentSlide].classList.remove('active');
+            currentSlide = (currentSlide + 1) % slides.length;
+            slides[currentSlide].classList.add('active');
+        }, 3000);
+    } else {
+        slideshowContainer.innerHTML = '<p>No scenes available.</p>';
+    }
 }
 
 function toggleFavorite(movie, icon) {
@@ -132,22 +190,17 @@ function toggleFavorite(movie, icon) {
     displayFavorites();
 }
 
-function displayMovies(movies) {
-    movieResultsGrid.innerHTML = '';
-    if (movies.length > 0) {
-        movies.forEach(movie => createMovieCard(movie, movieResultsGrid));
+function displayMovies(movies, grid, message = 'No movies found matching your criteria.') {
+    grid.innerHTML = '';
+    if (movies && movies.length > 0) {
+        movies.forEach(movie => createMovieCard(movie, grid));
     } else {
-        movieResultsGrid.innerHTML = '<p>No movies found matching your criteria.</p>';
+        grid.innerHTML = `<p>${message}</p>`;
     }
 }
 
 function displayFavorites() {
-    favoritesGrid.innerHTML = '';
-    if (favorites.length > 0) {
-        favorites.forEach(movie => createMovieCard(movie, favoritesGrid));
-    } else {
-        favoritesGrid.innerHTML = '<p>You have no favorite movies yet.</p>';
-    }
+    displayMovies(favorites, favoritesGrid, 'You have no favorite movies yet.');
 }
 
 async function initializeApp() {
@@ -155,43 +208,58 @@ async function initializeApp() {
     populateGenreFilter(genres);
     populateYearFilter();
 
-    const initialMovies = await discoverMovies();
-    displayMovies(initialMovies);
-    displayFavorites();
+    const [trending, popular, recommended] = await Promise.all([
+        fetchTrendingMovies(),
+        fetchPopularMovies(),
+        fetchRecommendedMovies()
+    ]);
 
-    // Initialize slideshow only on first load
-    const slideshowMovies = initialMovies.slice(0, 5);
-    slideshow.innerHTML = ''; // Clear existing slides
-    const slides = slideshowMovies.map(createSlide);
-    let currentMovieIndex = 0;
-    if (slides.length > 0) {
-        slides[0].classList.add('active');
-        setInterval(() => {
-            slides[currentMovieIndex].classList.remove('active');
-            currentMovieIndex = (currentMovieIndex + 1) % slides.length;
-            slides[currentMovieIndex].classList.add('active');
-        }, 4000);
-    }
+    displayMovies(trending, trendingMoviesGrid);
+    displayMovies(popular, popularMoviesGrid);
+    displayMovies(recommended, recommendedMoviesGrid);
+    displayFavorites();
 }
 
 searchForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    document.getElementById('trending-movies').style.display = 'none';
+    document.getElementById('popular-movies').style.display = 'none';
+    document.getElementById('recommended-movies').style.display = 'none';
+    document.getElementById('movie-results').style.display = 'block';
+
     const query = searchInput.value.trim();
     const genreId = genreFilter.value;
     const year = yearFilter.value;
     const movies = await discoverMovies(query, genreId, year);
-    displayMovies(movies);
+    displayMovies(movies, movieResultsGrid);
 });
 
-closeButton.addEventListener('click', () => {
-    modal.style.display = 'none';
-    videoPlayer.src = ''; // Stop video playback
+closeButtons.forEach(button => {
+    button.addEventListener('click', () => {
+        videoModal.style.display = 'none';
+        detailsModal.style.display = 'none';
+        videoPlayer.src = '';
+    });
 });
 
 window.addEventListener('click', (event) => {
-    if (event.target == modal) {
-        modal.style.display = 'none';
-        videoPlayer.src = ''; // Stop video playback
+    if (event.target == videoModal || event.target == detailsModal) {
+        videoModal.style.display = 'none';
+        detailsModal.style.display = 'none';
+        videoPlayer.src = '';
+    }
+});
+
+watchTrailerBtn.addEventListener('click', async () => {
+    if (currentMovieId) {
+        const trailerUrl = await fetchMovieTrailer(currentMovieId);
+        if (trailerUrl) {
+            videoPlayer.src = trailerUrl;
+            detailsModal.style.display = 'none';
+            videoModal.style.display = 'block';
+        } else {
+            alert('Trailer not available for this movie.');
+        }
     }
 });
 
